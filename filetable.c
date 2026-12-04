@@ -3,17 +3,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include "filetable.h"
-
+ 
 typedef struct entry {
     char *name;
     int readers;          /* number of clients reading */
     int writer;           /* 1 if some client is writing */
     struct entry *next;
 } entry;
-
+ 
 static entry *table = NULL;
 static pthread_mutex_t ft_lock = PTHREAD_MUTEX_INITIALIZER;
-
+ 
 /* caller must hold ft_lock */
 static entry *find(const char *name)
 {
@@ -21,7 +21,7 @@ static entry *find(const char *name)
         if (strcmp(e->name, name) == 0) return e;
     return NULL;
 }
-
+ 
 /* caller must hold ft_lock; drops entries nobody is using */
 static void prune(entry *target)
 {
@@ -34,12 +34,12 @@ static void prune(entry *target)
         free(target);
     }
 }
-
+ 
 int ft_acquire(const char *name, char mode)
 {
     int rc = 0;
     pthread_mutex_lock(&ft_lock);
-
+ 
     entry *e = find(name);
     if (!e) {
         e = calloc(1, sizeof *e);
@@ -47,7 +47,7 @@ int ft_acquire(const char *name, char mode)
         e->next = table;
         table = e;
     }
-
+ 
     if (e->writer) {
         rc = 14;
     } else if (mode == 'W' && e->readers > 0) {
@@ -57,12 +57,12 @@ int ft_acquire(const char *name, char mode)
     } else {
         e->readers++;
     }
-
+ 
     if (rc) prune(e);
     pthread_mutex_unlock(&ft_lock);
     return rc;
 }
-
+ 
 void ft_release(const char *name, char mode)
 {
     pthread_mutex_lock(&ft_lock);
@@ -74,7 +74,7 @@ void ft_release(const char *name, char mode)
     }
     pthread_mutex_unlock(&ft_lock);
 }
-
+ 
 char ft_status(const char *name)
 {
     char s = '-';
